@@ -150,25 +150,26 @@ When run without file arguments, the CLI reads Python source from standard input
 
 ### CLI Options
 
-| Option                        | Description                                                | Default                    |
-| ----------------------------- | ---------------------------------------------------------- | -------------------------- |
-| `-w, --write`                 | Rewrite files in place (no write if unchanged)             | off                        |
-| `--check`                     | Exit with code 1 if any file would change                  | off                        |
-| `--dialect <name>`            | SQL dialect: `sql`, `mysql`, `postgresql`, or `sqlite`     | `postgresql`               |
-| `--keyword-case <case>`       | Case for SQL keywords: `upper`, `lower`, or `preserve`     | `upper`                    |
-| `--indent-width <1-8>`        | SQL indentation width in spaces                            | `2`                        |
-| `--wrap-after <20-500>`       | Preferred expression line width                            | `88`                       |
-| `--no-space-around-operators` | Keep dense operators                                       | spaced                     |
-| `--ordinals`                  | Replace `GROUP BY` / `ORDER BY` ordinals with column names | off                        |
-| `--no-ordinals`               | Do not replace ordinals (overrides the configuration file) |                            |
-| `--comma-position <pos>`      | Where a wrapping comma sits: `after` or `before`           | `after`                    |
-| `--keep-functions-inline`     | Keep `SUM(...)` / `COUNT(CASE ... END)` on one line        | off                        |
-| `-c, --config <file>`         | Configuration JSON file                                    | Nearest `.inline-sql.json` |
-| `-q, --quiet`                 | Do not report skipped candidates on stderr                 | report                     |
-| `-h, --help`                  | Show usage help                                            |                            |
-| `--version`                   | Show version number                                        |                            |
+| Option                        | Description                                                                                     | Default                    |
+| ----------------------------- | ----------------------------------------------------------------------------------------------- | -------------------------- |
+| `-w, --write`                 | Rewrite files in place (no write if unchanged)                                                  | off                        |
+| `--check`                     | Exit with code 1 if any file would change                                                       | off                        |
+| `--diff`                      | Print a unified diff instead of the formatted output; exit with code 1 if any file would change | off                        |
+| `--dialect <name>`            | SQL dialect: `sql`, `mysql`, `postgresql`, or `sqlite`                                          | `postgresql`               |
+| `--keyword-case <case>`       | Case for SQL keywords: `upper`, `lower`, or `preserve`                                          | `upper`                    |
+| `--indent-width <1-8>`        | SQL indentation width in spaces                                                                 | `2`                        |
+| `--wrap-after <20-500>`       | Preferred expression line width                                                                 | `88`                       |
+| `--no-space-around-operators` | Keep dense operators                                                                            | spaced                     |
+| `--ordinals`                  | Replace `GROUP BY` / `ORDER BY` ordinals with column names                                      | off                        |
+| `--no-ordinals`               | Do not replace ordinals (overrides the configuration file)                                      |                            |
+| `--comma-position <pos>`      | Where a wrapping comma sits: `after` or `before`                                                | `after`                    |
+| `--keep-functions-inline`     | Keep `SUM(...)` / `COUNT(CASE ... END)` on one line                                             | off                        |
+| `-c, --config <file>`         | Configuration JSON file                                                                         | Nearest `.inline-sql.json` |
+| `-q, --quiet`                 | Do not report skipped candidates on stderr                                                      | report                     |
+| `-h, --help`                  | Show usage help                                                                                 |                            |
+| `--version`                   | Show version number                                                                             |                            |
 
-Exit codes: `0` on success, `1` when `--check` finds unformatted files, and `2` on usage, configuration, I/O, or formatting errors.
+Exit codes: `0` on success, `1` when `--check` or `--diff` finds unformatted files, and `2` on usage, configuration, I/O, or formatting errors. `--diff` never writes files and cannot be combined with `--write` or `--check`; it works for files, directories, and standard input (`<stdin>`), so a change can be reviewed before anything is rewritten.
 
 A detected SQL candidate that cannot be formatted safely is left as it is and does not change the exit code. Unless `--quiet` is given, the CLI prints one line per affected file on stderr, such as `inline-sql-toolkit: app.py: skipped 2 SQL candidates (UNSUPPORTED_LITERAL x2)`; [SUPPORT.md](SUPPORT.md) lists the reason codes.
 

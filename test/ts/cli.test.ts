@@ -478,6 +478,47 @@ describe("CLI inline-sql-toolkit", () => {
     expect(lines[1]).toBe('formatted = "SELECT a, b FROM t"');
   });
 
+  it("prints a unified diff and exits 1 with --diff without modifying the file", () => {
+    const filePath = join(tempDir, "diff_test.py");
+    const original = 'query = "select id from users"\n';
+    writeFileSync(filePath, original, "utf8");
+
+    const res = runCli(["--diff", filePath]);
+    expect(res.status).toBe(1);
+    expect(res.stdout).toContain(`--- a/${filePath}`);
+    expect(res.stdout).toContain(`+++ b/${filePath}`);
+    expect(res.stdout).toContain('-query = "select id from users"');
+    expect(res.stdout).toContain('+query = "SELECT id FROM users"');
+    expect(readFileSync(filePath, "utf8")).toBe(original);
+
+    runCli(["--write", filePath]);
+    const formattedRes = runCli(["--diff", filePath]);
+    expect(formattedRes.status).toBe(0);
+    expect(formattedRes.stdout).toBe("");
+  });
+
+  it("prints a unified diff for stdin with --diff", () => {
+    const res = runCli(["--diff"], { input: 'query = "select id from users"\n' });
+    expect(res.status).toBe(1);
+    expect(res.stdout).toContain("--- <stdin>");
+    expect(res.stdout).toContain('+query = "SELECT id FROM users"');
+
+    const clean = runCli(["--diff"], { input: 'query = "SELECT id FROM users"\n' });
+    expect(clean.status).toBe(0);
+    expect(clean.stdout).toBe("");
+  });
+
+  it("rejects --diff combined with --write or --check", () => {
+    const filePath = join(tempDir, "diff_conflict_test.py");
+    writeFileSync(filePath, 'query = "select 1"\n', "utf8");
+    const withWrite = runCli(["--diff", "--write", filePath]);
+    expect(withWrite.status).toBe(2);
+    expect(withWrite.stderr).toContain("cannot use --diff and --write together");
+    const withCheck = runCli(["--diff", "--check", filePath]);
+    expect(withCheck.status).toBe(2);
+    expect(withCheck.stderr).toContain("cannot use --diff and --check together");
+  });
+
   it("runs from the packed npm tarball", () => {
     // The published artifact is the tarball, not the working tree. 0.4.7 shipped
     // without dist/package.json (excluded by .npmignore), so Node loaded the CJS

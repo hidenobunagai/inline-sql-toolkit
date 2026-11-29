@@ -3,6 +3,7 @@ import { existsSync, lstatSync, readdirSync, readFileSync, statSync, writeFileSy
 import { dirname, join, parse, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
 
+import { unifiedDiff } from "./diff.js";
 import { type RawFormatOptions, resolveFormatOptions } from "./format-options.js";
 import type { FormatOptions } from "./protocol.js";
 import { allocateNonce, combinedSource, formatDocument } from "./python-analysis/engine.js";
@@ -12,6 +13,8 @@ export const USAGE = `Usage: inline-sql-toolkit [options] [files-or-directories.
 
   -w, --write                      rewrite files in place
       --check                      exit 1 if any file would change
+      --diff                       print a unified diff instead of the formatted output;
+                                   exit 1 if any file would change
       --dialect <name>             sql | mysql | postgresql | sqlite (default: postgresql)
       --keyword-case <case>        upper | lower | preserve (default: upper)
       --indent-width <1-8>         (default: 2)
@@ -294,6 +297,7 @@ export function runCli(argv: string[]): number {
       options: {
         write: { type: "boolean", short: "w", default: false },
         check: { type: "boolean", default: false },
+        diff: { type: "boolean", default: false },
         dialect: { type: "string" },
         "keyword-case": { type: "string" },
         "indent-width": { type: "string" },
@@ -329,6 +333,16 @@ export function runCli(argv: string[]): number {
 
   if (values.write && values.check) {
     printError("inline-sql-toolkit: cannot use --write and --check together");
+    return 2;
+  }
+
+  if (values.diff && values.write) {
+    printError("inline-sql-toolkit: cannot use --diff and --write together");
+    return 2;
+  }
+
+  if (values.diff && values.check) {
+    printError("inline-sql-toolkit: cannot use --diff and --check together");
     return 2;
   }
 
@@ -389,6 +403,11 @@ export function runCli(argv: string[]): number {
       printError(`inline-sql-toolkit: ${(err as Error).message}`);
       return 2;
     }
+    if (values.diff) {
+      if (output === input) return 0;
+      process.stdout.write(unifiedDiff("<stdin>", input, output));
+      return 1;
+    }
     if (values.check) {
       if (output !== input) {
         printError("inline-sql-toolkit: stdin is not formatted");
@@ -433,6 +452,17 @@ export function runCli(argv: string[]): number {
       return 2;
     }
     tasks.push({ file, input, output });
+  }
+
+  if (values.diff) {
+    let hasDiff = false;
+    for (const task of tasks) {
+      if (task.output !== task.input) {
+        process.stdout.write(unifiedDiff(task.file, task.input, task.output));
+        hasDiff = true;
+      }
+    }
+    return hasDiff ? 1 : 0;
   }
 
   if (values.check) {

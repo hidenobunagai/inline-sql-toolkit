@@ -20,6 +20,7 @@ node_modules/**
 .vscode/**
 .vscode-test/**
 .superpowers/**
+.agents/**
 .claude/**
 .codebuddy/**
 .cursor/**

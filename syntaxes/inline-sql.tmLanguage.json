@@ -1,7 +1,7 @@
 {
   "scopeName": "inline-sql.injection",
   "fileTypes": ["py", "js", "jsx", "ts", "tsx", "vue", "svelte", "java", "rb", "cs", "rs", "php"],
-  "injectionSelector": ["text.html.php", "L:source -comment -string"],
+  "injectionSelector": "L:source -comment -string",
   "patterns": [
     {
       "comment": "Rust multi-line raw strings",

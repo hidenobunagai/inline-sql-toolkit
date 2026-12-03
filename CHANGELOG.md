@@ -3,6 +3,7 @@
 ## 0.6.4 - 2026-12-03
 
 - Fixed: SQL highlighting inside Python strings no longer disappears when VS Code 1.149's experimental `editor.textMateWebAssembly` setting is enabled. The injected grammar declared `injectionSelector` as an array (inherited from the upstream grammar), which the JavaScript TextMate tokenizer tolerated but the Rust/WebAssembly port silently drops, taking the whole injection with it. The selector is now the plain string `"L:source -comment -string"`, and a test pins its type and value. No formatting behavior changes.
+- Security: pin the dev-only transitive `minimatch` to 11.0.8 via package overrides, resolving GHSA-c859-jr93-m5j4 and GHSA-cf2h-pxjq-68xw reported by the OSV scanner.
 
 ## 0.6.3 - 2026-11-29
 

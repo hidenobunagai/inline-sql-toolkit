@@ -118,6 +118,21 @@ describe("extension manifest", () => {
     ]);
   });
 
+  it("declares the grammar injectionSelector as a string", () => {
+    // The Rust/WebAssembly port of vscode-textmate (VS Code's
+    // editor.textMateWebAssembly) silently drops an injection whose
+    // injectionSelector is not a string, while the JavaScript build
+    // tolerates an array. Keep it a plain string so SQL highlighting
+    // works under both tokenizers.
+    const grammar = JSON.parse(readProjectDocument("syntaxes/inline-sql.tmLanguage.json")) as {
+      readonly scopeName?: unknown;
+      readonly injectionSelector?: unknown;
+    };
+
+    expect(grammar.scopeName).toBe("inline-sql.injection");
+    expect(grammar.injectionSelector).toBe("L:source -comment -string");
+  });
+
   it("keeps notebook contributions in the test-only marimo fixture", () => {
     const manifest = loadPackageJson();
     const productionContributes = (manifest.contributes ?? {}) as Record<string, unknown>;

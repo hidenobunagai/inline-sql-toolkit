@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.4 - 2026-12-03
+
+- Fixed: SQL highlighting inside Python strings no longer disappears when VS Code 1.149's experimental `editor.textMateWebAssembly` setting is enabled. The injected grammar declared `injectionSelector` as an array (inherited from the upstream grammar), which the JavaScript TextMate tokenizer tolerated but the Rust/WebAssembly port silently drops, taking the whole injection with it. The selector is now the plain string `"L:source -comment -string"`, and a test pins its type and value. No formatting behavior changes.
+
 ## 0.6.3 - 2026-11-29
 
 - Feature: the CLI gains a `--diff` option that prints a unified diff of what formatting would change instead of the formatted output, for files, recursive directory inputs, and standard input. It exits with code 1 when any input would change (the same contract as `--check`), never writes files, and cannot be combined with `--write` or `--check`.

@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { existsSync, lstatSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { dirname, join, parse, resolve, sep } from "node:path";
+import { dirname, join, parse, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
 
 import { unifiedDiff } from "./diff.js";
@@ -24,12 +24,18 @@ export const USAGE = `Usage: inline-sql-toolkit [options] [files-or-directories.
       --no-ordinals                do not replace ordinals (overrides the config file)
       --comma-position <pos>       after | before (default: after)
       --keep-functions-inline      keep SUM(...) / COUNT(CASE ...) on one line
+      --exclude <pattern>          skip files/directories matching the glob during
+                                   directory scans (repeatable; * and ? wildcards;
+                                   matched against the name and the path relative
+                                   to the scanned directory)
   -c, --config <file>              config JSON (default: nearest .inline-sql.json)
   -q, --quiet                      do not report skipped candidates on stderr
   -h, --help / --version
 
   Directories are scanned recursively for .py and .mo.py files. Scans skip
-  dot-directories (including .git and .jj), node_modules, .venv, and __pycache__.`;
+  dot-directories (including .git and .jj), node_modules, .venv, and __pycache__,
+  plus anything matched by --exclude. Files named explicitly are always
+  processed, even when an --exclude pattern would match them.`;
 
 const EXCLUDED_DIRECTORY_NAMES = new Set([".git", ".jj", "node_modules", ".venv", "__pycache__"]);
 
@@ -39,6 +45,32 @@ function isPythonSourceFile(file: string): boolean {
 
 function isExcludedDirectory(name: string): boolean {
   return name.startsWith(".") || EXCLUDED_DIRECTORY_NAMES.has(name);
+}
+
+/** Match a `--exclude` glob (`*` = any run, `?` = one character) against a whole value. */
+function globMatches(pattern: string, value: string): boolean {
+  let source = "^";
+  for (const character of pattern) {
+    if (character === "*") source += ".*";
+    else if (character === "?") source += ".";
+    else source += character.replace(/[.*+?^${}()|[\]\\]/, "\\$&");
+  }
+  return new RegExp(`${source}$`).test(value);
+}
+
+/**
+ * An entry is excluded when any pattern matches its name or its path relative
+ * to the scanned directory (with `/` separators), so both `--exclude generated`
+ * and `--exclude "migrations/*"` work.
+ */
+function isExcludedByPatterns(
+  name: string,
+  relativePath: string,
+  patterns: readonly string[],
+): boolean {
+  return patterns.some(
+    (pattern) => globMatches(pattern, name) || globMatches(pattern, relativePath),
+  );
 }
 
 function trimTrailingSeparators(path: string): string {
@@ -53,7 +85,7 @@ function trimTrailingSeparators(path: string): string {
   return trimmedPath;
 }
 
-function collectPythonFiles(directory: string): string[] {
+function collectPythonFiles(directory: string, excludePatterns: readonly string[] = []): string[] {
   const pendingDirectories = [directory];
   const pythonFiles: string[] = [];
 
@@ -63,10 +95,18 @@ function collectPythonFiles(directory: string): string[] {
 
     for (const entry of readdirSync(currentDirectory, { withFileTypes: true })) {
       const entryPath = join(currentDirectory, entry.name);
+      const relativePath = relative(directory, entryPath).split(sep).join("/");
       if (entry.isDirectory()) {
-        if (!isExcludedDirectory(entry.name)) pendingDirectories.push(entryPath);
+        if (
+          !isExcludedDirectory(entry.name) &&
+          !isExcludedByPatterns(entry.name, relativePath, excludePatterns)
+        ) {
+          pendingDirectories.push(entryPath);
+        }
         continue;
       }
+
+      if (isExcludedByPatterns(entry.name, relativePath, excludePatterns)) continue;
 
       if (entry.isFile() && isPythonSourceFile(entryPath)) {
         pythonFiles.push(entryPath);
@@ -86,7 +126,10 @@ type ExpandedFiles =
   | { readonly ok: true; readonly files: string[] }
   | { readonly ok: false; readonly message: string };
 
-function expandFileArguments(positionals: string[]): ExpandedFiles {
+function expandFileArguments(
+  positionals: string[],
+  excludePatterns: readonly string[] = [],
+): ExpandedFiles {
   const files: string[] = [];
   const seenAbsolutePaths = new Set<string>();
 
@@ -131,7 +174,7 @@ function expandFileArguments(positionals: string[]): ExpandedFiles {
 
     let discoveredFiles: string[];
     try {
-      discoveredFiles = collectPythonFiles(positional);
+      discoveredFiles = collectPythonFiles(positional, excludePatterns);
     } catch (err) {
       return {
         ok: false,
@@ -307,6 +350,7 @@ export function runCli(argv: string[]): number {
         "no-ordinals": { type: "boolean", default: false },
         "comma-position": { type: "string" },
         "keep-functions-inline": { type: "boolean", default: false },
+        exclude: { type: "string", multiple: true },
         config: { type: "string", short: "c" },
         quiet: { type: "boolean", short: "q", default: false },
         help: { type: "boolean", short: "h", default: false },
@@ -419,7 +463,7 @@ export function runCli(argv: string[]): number {
     return 0;
   }
 
-  const expanded = expandFileArguments(positionals);
+  const expanded = expandFileArguments(positionals, values.exclude ?? []);
   if (!expanded.ok) {
     printError(expanded.message);
     return 2;

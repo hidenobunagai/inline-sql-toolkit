@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.5 - 2026-12-05
+
+- Feature: the CLI gains a repeatable  option that skips files and directories matching a glob ( / ) during recursive directory scans, matched against the entry name and its path relative to the scanned directory. Files named explicitly are never excluded, and a directory whose Python files are all excluded keeps the existing exit-code-2 "no .py or .mo.py files found" behavior.
+
 ## 0.6.4 - 2026-12-03
 
 - Fixed: SQL highlighting inside Python strings no longer disappears when VS Code 1.149's experimental `editor.textMateWebAssembly` setting is enabled. The injected grammar declared `injectionSelector` as an array (inherited from the upstream grammar), which the JavaScript TextMate tokenizer tolerated but the Rust/WebAssembly port silently drops, taking the whole injection with it. The selector is now the plain string `"L:source -comment -string"`, and a test pins its type and value. No formatting behavior changes.

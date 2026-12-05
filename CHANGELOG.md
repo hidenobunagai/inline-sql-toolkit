@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.6 - 2026-12-05
+
+- Fixed: the 0.6.5 release commit's changelog entry lost its backticked option names to a shell-quoting accident and failed the publish format gate, so 0.6.5 was never published. This release ships the same `--exclude` feature described under 0.6.5, with the changelog restored.
+
 ## 0.6.5 - 2026-12-05
 
 - Feature: the CLI gains a repeatable `--exclude <pattern>` option that skips files and directories matching a glob (`*` / `?`) during recursive directory scans, matched against the entry name and its path relative to the scanned directory. Files named explicitly are never excluded, and a directory whose Python files are all excluded keeps the existing exit-code-2 "no .py or .mo.py files found" behavior.

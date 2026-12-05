@@ -212,6 +212,56 @@ describe("CLI inline-sql-toolkit", () => {
     }
   });
 
+  it("skips directories and files matched by --exclude during directory scans", () => {
+    const rootDir = join(tempDir, "directory_user_exclusion_test");
+    const generatedDir = join(rootDir, "generated");
+    const migrationsDir = join(rootDir, "migrations");
+    mkdirSync(generatedDir, { recursive: true });
+    mkdirSync(migrationsDir, { recursive: true });
+    const includedFile = join(rootDir, "included.py");
+    const generatedFile = join(generatedDir, "ignored.py");
+    const migrationFile = join(migrationsDir, "0001_initial.py");
+    const draftFile = join(rootDir, "draft_queries.py");
+    for (const filePath of [includedFile, generatedFile, migrationFile, draftFile]) {
+      writeFileSync(filePath, 'query = "select id from users"\n', "utf8");
+    }
+
+    const res = runCli([
+      "--write",
+      "--exclude",
+      "generated",
+      "--exclude",
+      "migrations/*",
+      "--exclude",
+      "draft_*",
+      rootDir,
+    ]);
+    expect(res.status).toBe(0);
+    expect(readFileSync(includedFile, "utf8")).toBe('query = "SELECT id FROM users"\n');
+    for (const filePath of [generatedFile, migrationFile, draftFile]) {
+      expect(readFileSync(filePath, "utf8")).toBe('query = "select id from users"\n');
+    }
+  });
+
+  it("still processes a file named explicitly even when --exclude matches it", () => {
+    const filePath = join(tempDir, "explicit_exclude_test.py");
+    writeFileSync(filePath, 'query = "select id from users"\n', "utf8");
+
+    const res = runCli(["--exclude", "explicit_*", filePath]);
+    expect(res.status).toBe(0);
+    expect(res.stdout).toBe('query = "SELECT id FROM users"\n');
+  });
+
+  it("exits 2 when --exclude removes every Python file from a directory", () => {
+    const rootDir = join(tempDir, "directory_all_excluded_test");
+    mkdirSync(rootDir, { recursive: true });
+    writeFileSync(join(rootDir, "query.py"), 'query = "select id from users"\n', "utf8");
+
+    const res = runCli(["--check", "--exclude", "*.py", rootDir]);
+    expect(res.status).toBe(2);
+    expect(res.stderr).toContain("no .py or .mo.py files found in directory");
+  });
+
   it("does not follow symbolic-link directories while scanning", () => {
     const rootDir = join(tempDir, "directory_symlink_test");
     const linkedTargetDir = join(tempDir, "directory_symlink_target");

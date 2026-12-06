@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Security: pin the dev-only transitive `cross-spawn` to 7.1.0 via package overrides, resolving GHSA-ghv9-86vm-4v8m reported by the OSV scanner.
+
 ## 0.6.6 - 2026-12-05
 
 - Fixed: the 0.6.5 release commit's changelog entry lost its backticked option names to a shell-quoting accident and failed the publish format gate, so 0.6.5 was never published. This release ships the same `--exclude` feature described under 0.6.5, with the changelog restored.

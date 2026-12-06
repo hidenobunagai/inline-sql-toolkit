@@ -178,6 +178,7 @@
   "overrides": {
     "@azure/msal-node": "7.1.0",
     "brace-expansion": "5.0.12",
+    "cross-spawn": "7.1.0",
     "fast-uri": "3.1.9",
     "glob": "14.0.3",
     "js-yaml": "4.3.2",

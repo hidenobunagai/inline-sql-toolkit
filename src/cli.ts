@@ -35,7 +35,11 @@ export const USAGE = `Usage: inline-sql-toolkit [options] [files-or-directories.
   Directories are scanned recursively for .py and .mo.py files. Scans skip
   dot-directories (including .git and .jj), node_modules, .venv, and __pycache__,
   plus anything matched by --exclude. Files named explicitly are always
-  processed, even when an --exclude pattern would match them.`;
+  processed, even when an --exclude pattern would match them.
+
+  The argument - reads standard input instead of a file. It may be combined
+  with file and directory arguments, is read once, and is processed in
+  argument order. --write cannot be combined with -.`;
 
 const EXCLUDED_DIRECTORY_NAMES = new Set([".git", ".jj", "node_modules", ".venv", "__pycache__"]);
 
@@ -395,6 +399,11 @@ export function runCli(argv: string[]): number {
     return 2;
   }
 
+  if (values.write && positionals.includes("-")) {
+    printError("inline-sql-toolkit: cannot use --write with stdin input ('-')");
+    return 2;
+  }
+
   let fileConfig: RawFormatOptions = {};
   if (values.config) {
     try {
@@ -463,12 +472,6 @@ export function runCli(argv: string[]): number {
     return 0;
   }
 
-  const expanded = expandFileArguments(positionals, values.exclude ?? []);
-  if (!expanded.ok) {
-    printError(expanded.message);
-    return 2;
-  }
-
   interface FileTask {
     file: string;
     input: string;
@@ -476,26 +479,78 @@ export function runCli(argv: string[]): number {
   }
   const tasks: FileTask[] = [];
 
-  for (const file of expanded.files) {
-    let input: string;
-    try {
-      input = readFileSync(file, "utf8");
-    } catch (err) {
-      printError(`inline-sql-toolkit: cannot read file: ${file}: ${(err as Error).message}`);
-      return 2;
-    }
+  /** Format one already-read source and record its task; returns false on error. */
+  function addTask(name: string, input: string): boolean {
     let output: string;
     try {
       const report = formatPythonSourceWithReport(input, options);
       output = report.output;
       if (!values.quiet && report.skipReasons.length > 0) {
-        printError(skipNote(file, report.skipReasons));
+        printError(skipNote(name, report.skipReasons));
       }
     } catch (err) {
-      printError(`inline-sql-toolkit: ${file}: ${(err as Error).message}`);
+      printError(
+        name === "<stdin>"
+          ? `inline-sql-toolkit: ${(err as Error).message}`
+          : `inline-sql-toolkit: ${name}: ${(err as Error).message}`,
+      );
+      return false;
+    }
+    tasks.push({ file: name, input, output });
+    return true;
+  }
+
+  function addFileTask(file: string): boolean {
+    let input: string;
+    try {
+      input = readFileSync(file, "utf8");
+    } catch (err) {
+      printError(`inline-sql-toolkit: cannot read file: ${file}: ${(err as Error).message}`);
+      return false;
+    }
+    return addTask(file, input);
+  }
+
+  if (!positionals.includes("-")) {
+    const expanded = expandFileArguments(positionals, values.exclude ?? []);
+    if (!expanded.ok) {
+      printError(expanded.message);
       return 2;
     }
-    tasks.push({ file, input, output });
+    for (const file of expanded.files) {
+      if (!addFileTask(file)) return 2;
+    }
+  } else {
+    // Mixed mode: process arguments in order, expanding each file/directory
+    // argument on its own and reading standard input once for `-`.
+    const seenFiles = new Set<string>();
+    let stdinRead = false;
+    for (const positional of positionals) {
+      if (positional === "-") {
+        if (stdinRead) continue;
+        stdinRead = true;
+        let input: string;
+        try {
+          input = readFileSync(0, "utf8");
+        } catch (err) {
+          printError(`inline-sql-toolkit: ${(err as Error).message}`);
+          return 2;
+        }
+        if (!addTask("<stdin>", input)) return 2;
+        continue;
+      }
+      const expanded = expandFileArguments([positional], values.exclude ?? []);
+      if (!expanded.ok) {
+        printError(expanded.message);
+        return 2;
+      }
+      for (const file of expanded.files) {
+        const absolutePath = resolve(file);
+        if (seenFiles.has(absolutePath)) continue;
+        seenFiles.add(absolutePath);
+        if (!addFileTask(file)) return 2;
+      }
+    }
   }
 
   if (values.diff) {
@@ -513,7 +568,11 @@ export function runCli(argv: string[]): number {
     let hasDiff = false;
     for (const task of tasks) {
       if (task.output !== task.input) {
-        printError(`inline-sql-toolkit: ${task.file} is not formatted`);
+        printError(
+          task.file === "<stdin>"
+            ? "inline-sql-toolkit: stdin is not formatted"
+            : `inline-sql-toolkit: ${task.file} is not formatted`,
+        );
         hasDiff = true;
       }
     }

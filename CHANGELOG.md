@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.7 - 2026-12-10
+
+- Feature: the CLI accepts `-` as an explicit standard-input argument. It can be mixed with file and directory arguments and is processed in argument order; standard input is read only once even if `-` is given repeatedly. `--check` and `--diff` label it `<stdin>`, and combining it with `--write` is a usage error.
+- Security: pin the transitive `cross-spawn` to 7.1.1 and bump the `minimatch` pin to 11.0.10 via package overrides, resolving GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f, and GHSA-3924-r96c-gp9w reported by the OSV scanner. The 0.6.7 feature change was merged earlier but its release was held until this scan failure on main was fixed.
+
 ## 0.6.6 - 2026-12-05
 
 - Fixed: the 0.6.5 release commit's changelog entry lost its backticked option names to a shell-quoting accident and failed the publish format gate, so 0.6.5 was never published. This release ships the same `--exclude` feature described under 0.6.5, with the changelog restored.

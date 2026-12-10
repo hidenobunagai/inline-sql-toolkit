@@ -558,6 +558,59 @@ describe("CLI inline-sql-toolkit", () => {
     expect(clean.stdout).toBe("");
   });
 
+  it("formats stdin when - is given explicitly", () => {
+    const inputCode = 'query = "select id, name from users where id = 1"\n';
+    const res = runCli(["-"], { input: inputCode });
+    expect(res.status).toBe(0);
+    expect(res.stderr).toBe("");
+    expect(res.stdout).toBe('query = "SELECT id, name FROM users WHERE id = 1"\n');
+  });
+
+  it("combines - with file arguments in argument order and reads stdin once", () => {
+    const filePath = join(tempDir, "dash_mix.py");
+    writeFileSync(filePath, 'from_file = "select id from files"\n', "utf8");
+    const stdinCode = 'from_stdin = "select id from stdin"\n';
+
+    const stdinFirst = runCli(["-", filePath], { input: stdinCode });
+    expect(stdinFirst.status).toBe(0);
+    expect(stdinFirst.stdout).toBe(
+      'from_stdin = "SELECT id FROM stdin"\nfrom_file = "SELECT id FROM files"\n',
+    );
+
+    const stdinLast = runCli([filePath, "-"], { input: stdinCode });
+    expect(stdinLast.status).toBe(0);
+    expect(stdinLast.stdout).toBe(
+      'from_file = "SELECT id FROM files"\nfrom_stdin = "SELECT id FROM stdin"\n',
+    );
+
+    const repeated = runCli(["-", "-"], { input: stdinCode });
+    expect(repeated.status).toBe(0);
+    expect(repeated.stdout).toBe('from_stdin = "SELECT id FROM stdin"\n');
+  });
+
+  it("supports --check and --diff with -", () => {
+    const unformatted = 'query = "select id from users"\n';
+    const check = runCli(["--check", "-"], { input: unformatted });
+    expect(check.status).toBe(1);
+    expect(check.stderr).toContain("inline-sql-toolkit: stdin is not formatted");
+
+    const cleanCheck = runCli(["--check", "-"], {
+      input: 'query = "SELECT id FROM users"\n',
+    });
+    expect(cleanCheck.status).toBe(0);
+
+    const diff = runCli(["--diff", "-"], { input: unformatted });
+    expect(diff.status).toBe(1);
+    expect(diff.stdout).toContain("--- <stdin>");
+    expect(diff.stdout).toContain('+query = "SELECT id FROM users"');
+  });
+
+  it("rejects --write combined with -", () => {
+    const res = runCli(["--write", "-"], { input: 'query = "select 1"\n' });
+    expect(res.status).toBe(2);
+    expect(res.stderr).toContain("cannot use --write with stdin input");
+  });
+
   it("rejects --diff combined with --write or --check", () => {
     const filePath = join(tempDir, "diff_conflict_test.py");
     writeFileSync(filePath, 'query = "select 1"\n', "utf8");

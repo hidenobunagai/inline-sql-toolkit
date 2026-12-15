@@ -29,7 +29,8 @@ export const USAGE = `Usage: inline-sql-toolkit [options] [files-or-directories.
                                    matched against the name and the path relative
                                    to the scanned directory)
   -c, --config <file>              config JSON (default: nearest .inline-sql.json)
-  -q, --quiet                      do not report skipped candidates on stderr
+  -q, --quiet                      do not report skipped candidates or rewritten
+                                   files on stderr
   -h, --help / --version
 
   Directories are scanned recursively for .py and .mo.py files. Scans skip
@@ -584,6 +585,9 @@ export function runCli(argv: string[]): number {
       if (task.output !== task.input) {
         try {
           writeFileSync(task.file, task.output, "utf8");
+          if (!values.quiet) {
+            printError(`inline-sql-toolkit: ${task.file}: reformatted`);
+          }
         } catch (err) {
           printError(
             `inline-sql-toolkit: cannot write file: ${task.file}: ${(err as Error).message}`,

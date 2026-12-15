@@ -166,13 +166,13 @@ When run without file arguments, the CLI reads Python source from standard input
 | `--keep-functions-inline`     | Keep `SUM(...)` / `COUNT(CASE ... END)` on one line                                                                                                                                                       | off                        |
 | `--exclude <pattern>`         | Skip files/directories matching the glob (`*`/`?`) during directory scans; repeatable; matched against the name and the path relative to the scanned directory. Explicitly named files are never excluded | none                       |
 | `-c, --config <file>`         | Configuration JSON file                                                                                                                                                                                   | Nearest `.inline-sql.json` |
-| `-q, --quiet`                 | Do not report skipped candidates on stderr                                                                                                                                                                | report                     |
+| `-q, --quiet`                 | Do not report skipped candidates or rewritten files on stderr                                                                                                                                             | report                     |
 | `-h, --help`                  | Show usage help                                                                                                                                                                                           |                            |
 | `--version`                   | Show version number                                                                                                                                                                                       |                            |
 
 Exit codes: `0` on success, `1` when `--check` or `--diff` finds unformatted files, and `2` on usage, configuration, I/O, or formatting errors. `--diff` never writes files and cannot be combined with `--write` or `--check`; it works for files, directories, and standard input (`<stdin>`), so a change can be reviewed before anything is rewritten.
 
-A detected SQL candidate that cannot be formatted safely is left as it is and does not change the exit code. Unless `--quiet` is given, the CLI prints one line per affected file on stderr, such as `inline-sql-toolkit: app.py: skipped 2 SQL candidates (UNSUPPORTED_LITERAL x2)`; [SUPPORT.md](SUPPORT.md) lists the reason codes.
+A detected SQL candidate that cannot be formatted safely is left as it is and does not change the exit code. Unless `--quiet` is given, the CLI prints one line per affected file on stderr, such as `inline-sql-toolkit: app.py: skipped 2 SQL candidates (UNSUPPORTED_LITERAL x2)`; [SUPPORT.md](SUPPORT.md) lists the reason codes. `--write` follows the same rule for the files it rewrites, printing one line per file such as `inline-sql-toolkit: app.py: reformatted`.
 
 ### Configuration file (`.inline-sql.json`)
 

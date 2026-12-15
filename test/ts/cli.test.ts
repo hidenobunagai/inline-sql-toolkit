@@ -114,6 +114,25 @@ describe("CLI inline-sql-toolkit", () => {
     expect(noFileRun.stderr).toContain("inline-sql-toolkit: --write requires at least one file");
   });
 
+  it("reports rewritten files on stderr with --write unless --quiet", () => {
+    const changedPath = join(tempDir, "write_report_changed.py");
+    const unchangedPath = join(tempDir, "write_report_unchanged.py");
+    writeFileSync(changedPath, 'query = "select id from users"\n', "utf8");
+    writeFileSync(unchangedPath, 'query = "SELECT id FROM users"\n', "utf8");
+
+    const res = runCli(["--write", changedPath, unchangedPath]);
+    expect(res.status).toBe(0);
+    expect(res.stderr).toContain(`inline-sql-toolkit: ${changedPath}: reformatted`);
+    expect(res.stderr).not.toContain(unchangedPath);
+
+    // --quiet suppresses the report for a file that does change.
+    writeFileSync(changedPath, 'query = "select id from users"\n', "utf8");
+    const quiet = runCli(["--write", "--quiet", changedPath]);
+    expect(quiet.status).toBe(0);
+    expect(quiet.stderr).toBe("");
+    expect(readFileSync(changedPath, "utf8")).toBe('query = "SELECT id FROM users"\n');
+  });
+
   it("exits 1 on unformatted files and 0 on formatted files with --check", () => {
     const filePath = join(tempDir, "check_test.py");
     const unformatted = 'query = "select id from users"\n';

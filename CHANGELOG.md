@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.8 - 2026-12-15
+
+- Feature: the CLI now reports each file it rewrites in `--write` mode with one line per file on stderr, such as `inline-sql-toolkit: app.py: reformatted`. Unchanged files are not reported, and `--quiet` suppresses the report.
+
 ## 0.6.7 - 2026-12-10
 
 - Feature: the CLI accepts `-` as an explicit standard-input argument. It can be mixed with file and directory arguments and is processed in argument order; standard input is read only once even if `-` is given repeatedly. `--check` and `--diff` label it `<stdin>`, and combining it with `--write` is a usage error.

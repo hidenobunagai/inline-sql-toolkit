@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.9 - 2026-12-21
+
+- Feature: the CLI now also discovers the config file from the target paths. When no `.inline-sql.json` is found searching upward from the current directory, each positional argument is searched upward in argument order (a file from its parent directory, a directory from itself; `-` is skipped). A config found from the current directory still wins, and `-c` keeps the highest priority.
+- Security: pin the transitive `semver` to 7.8.6 and `vite` to 8.3.7 via package overrides, resolving GHSA-rfgr-cjwv-66j6 and GHSA-p4f5-76q4-ffq7 reported by the OSV scanner. The 0.6.9 feature change was merged earlier but its release was held until this scan failure on main was fixed.
+
 ## 0.6.8 - 2026-12-15
 
 - Feature: the CLI now reports each file it rewrites in `--write` mode with one line per file on stderr, such as `inline-sql-toolkit: app.py: reformatted`. Unchanged files are not reported, and `--quiet` suppresses the report.

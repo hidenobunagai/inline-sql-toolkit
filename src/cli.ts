@@ -40,7 +40,11 @@ export const USAGE = `Usage: inline-sql-toolkit [options] [files-or-directories.
 
   The argument - reads standard input instead of a file. It may be combined
   with file and directory arguments, is read once, and is processed in
-  argument order. --write cannot be combined with -.`;
+  argument order. --write cannot be combined with -.
+
+  Without -c, the nearest .inline-sql.json is searched upward from the
+  current working directory first; if none is found there, the search
+  continues upward from each file or directory argument, in argument order.`;
 
 const EXCLUDED_DIRECTORY_NAMES = new Set([".git", ".jj", "node_modules", ".venv", "__pycache__"]);
 
@@ -242,6 +246,29 @@ export function findConfigFile(startDir: string = process.cwd()): string | undef
   }
 }
 
+/**
+ * Fallback config discovery from the target arguments: search upward from
+ * each positional (a file contributes its parent directory, a directory
+ * itself; `-` is skipped) and return the first config found, in argument
+ * order. Used only when the working directory search found nothing, so the
+ * existing cwd-first precedence is unchanged.
+ */
+export function findConfigFileFromPositionals(positionals: readonly string[]): string | undefined {
+  for (const positional of positionals) {
+    if (positional === "-") continue;
+    const absolutePath = resolve(positional);
+    let startDir = absolutePath;
+    try {
+      if (!statSync(absolutePath).isDirectory()) startDir = dirname(absolutePath);
+    } catch {
+      startDir = dirname(absolutePath);
+    }
+    const found = findConfigFile(startDir);
+    if (found !== undefined) return found;
+  }
+  return undefined;
+}
+
 export function loadConfigFile(configPath: string): RawFormatOptions {
   const content = readFileSync(configPath, "utf8");
   const parsed = JSON.parse(content) as {
@@ -414,7 +441,7 @@ export function runCli(argv: string[]): number {
       return 2;
     }
   } else {
-    const configPath = findConfigFile();
+    const configPath = findConfigFile() ?? findConfigFileFromPositionals(positionals);
     if (configPath !== undefined) {
       try {
         fileConfig = loadConfigFile(configPath);

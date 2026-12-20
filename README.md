@@ -176,7 +176,7 @@ A detected SQL candidate that cannot be formatted safely is left as it is and do
 
 ### Configuration file (`.inline-sql.json`)
 
-The CLI automatically searches for a `.inline-sql.json` file in the current working directory and its parent directories. The configuration structure matches VS Code settings:
+The CLI automatically searches for a `.inline-sql.json` file in the current working directory and its parent directories. If none is found there, it continues the search upward from each file or directory argument (in argument order), so invoking the CLI from outside a project still picks up that project's configuration; a configuration found from the working directory always takes precedence. The configuration structure matches VS Code settings:
 
 ```json
 {

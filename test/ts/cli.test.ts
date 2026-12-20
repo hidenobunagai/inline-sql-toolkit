@@ -375,6 +375,56 @@ describe("CLI inline-sql-toolkit", () => {
     expect(overrideRes.stdout).toContain("SELECT");
   });
 
+  it("finds .inline-sql.json from the target path when the working directory has none", () => {
+    const projectDir = join(tempDir, "target_config_project");
+    const elsewhereDir = join(tempDir, "target_config_elsewhere");
+    mkdirSync(projectDir, { recursive: true });
+    mkdirSync(elsewhereDir, { recursive: true });
+
+    writeFileSync(
+      join(projectDir, ".inline-sql.json"),
+      JSON.stringify({ format: { keywordCase: "lower" } }),
+      "utf8",
+    );
+    const targetPy = join(projectDir, "query.py");
+    writeFileSync(targetPy, 'query = "select id from users"\n', "utf8");
+
+    // cwd (elsewhereDir) and its parents hold no config, so the target
+    // file's project config must be picked up instead of the defaults.
+    const res = runCli([targetPy], { cwd: elsewhereDir });
+    expect(res.status).toBe(0);
+    expect(res.stdout).toBe('query = "select id from users"\n');
+
+    // A directory argument contributes its own directory as the search start.
+    const dirRes = runCli([projectDir], { cwd: elsewhereDir });
+    expect(dirRes.status).toBe(0);
+    expect(dirRes.stdout).toBe('query = "select id from users"\n');
+  });
+
+  it("prefers the working directory config over the target path config", () => {
+    const projectDir = join(tempDir, "cwd_precedence_project");
+    const workDir = join(tempDir, "cwd_precedence_work");
+    mkdirSync(projectDir, { recursive: true });
+    mkdirSync(workDir, { recursive: true });
+
+    writeFileSync(
+      join(projectDir, ".inline-sql.json"),
+      JSON.stringify({ format: { keywordCase: "lower" } }),
+      "utf8",
+    );
+    writeFileSync(
+      join(workDir, ".inline-sql.json"),
+      JSON.stringify({ format: { keywordCase: "upper" } }),
+      "utf8",
+    );
+    const targetPy = join(projectDir, "query.py");
+    writeFileSync(targetPy, 'query = "select id from users"\n', "utf8");
+
+    const res = runCli([targetPy], { cwd: workDir });
+    expect(res.status).toBe(0);
+    expect(res.stdout).toBe('query = "SELECT id FROM users"\n');
+  });
+
   it("keeps ordinals by default and replaces them only when asked", () => {
     const input = 'query = "select a, b from t order by 1, 2"\n';
     expect(runCli([], { input }).stdout).toBe('query = "SELECT a, b FROM t ORDER BY 1, 2"\n');

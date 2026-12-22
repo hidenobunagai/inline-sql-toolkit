@@ -211,7 +211,15 @@ describe("CLI inline-sql-toolkit", () => {
 
   it("skips dependency, environment, cache, and dot-directories during directory scans", () => {
     const rootDir = join(tempDir, "directory_exclusion_test");
-    const excludedDirectories = ["node_modules", ".venv", "__pycache__", ".git", ".jj", ".hidden"];
+    const excludedDirectories = [
+      "node_modules",
+      ".venv",
+      "venv",
+      "__pycache__",
+      ".git",
+      ".jj",
+      ".hidden",
+    ];
     mkdirSync(rootDir, { recursive: true });
     const rootFile = join(rootDir, "included.py");
     const excludedFiles = excludedDirectories.map((directory) => {
@@ -229,6 +237,25 @@ describe("CLI inline-sql-toolkit", () => {
     for (const filePath of excludedFiles) {
       expect(readFileSync(filePath, "utf8")).toBe('query = "select id from users"\n');
     }
+  });
+
+  it("skips virtual environments under any name but scans source directories named env", () => {
+    const rootDir = join(tempDir, "directory_virtual_environment_test");
+    const libraryDir = join(rootDir, "services", "venv311", "lib", "site-packages");
+    const sourceDir = join(rootDir, "env");
+    mkdirSync(libraryDir, { recursive: true });
+    mkdirSync(sourceDir, { recursive: true });
+    writeFileSync(join(rootDir, "services", "venv311", "pyvenv.cfg"), "version = 3.12.0\n", "utf8");
+    const libraryFile = join(libraryDir, "library.py");
+    const sourceFile = join(sourceDir, "settings.py");
+    for (const filePath of [libraryFile, sourceFile]) {
+      writeFileSync(filePath, 'query = "select id from users"\n', "utf8");
+    }
+
+    const res = runCli(["--write", rootDir]);
+    expect(res.status).toBe(0);
+    expect(readFileSync(sourceFile, "utf8")).toBe('query = "SELECT id FROM users"\n');
+    expect(readFileSync(libraryFile, "utf8")).toBe('query = "select id from users"\n');
   });
 
   it("skips directories and files matched by --exclude during directory scans", () => {

@@ -34,9 +34,11 @@ export const USAGE = `Usage: inline-sql-toolkit [options] [files-or-directories.
   -h, --help / --version
 
   Directories are scanned recursively for .py and .mo.py files. Scans skip
-  dot-directories (including .git and .jj), node_modules, .venv, and __pycache__,
-  plus anything matched by --exclude. Files named explicitly are always
-  processed, even when an --exclude pattern would match them.
+  dot-directories (including .git, .jj, and .venv), node_modules, venv, and
+  __pycache__, any other directory holding a pyvenv.cfg file (a Python virtual
+  environment under another name), plus anything matched by --exclude. Files
+  named explicitly are always processed, even when an --exclude pattern would
+  match them.
 
   The argument - reads standard input instead of a file. It may be combined
   with file and directory arguments, is read once, and is processed in
@@ -46,14 +48,33 @@ export const USAGE = `Usage: inline-sql-toolkit [options] [files-or-directories.
   current working directory first; if none is found there, the search
   continues upward from each file or directory argument, in argument order.`;
 
-const EXCLUDED_DIRECTORY_NAMES = new Set([".git", ".jj", "node_modules", ".venv", "__pycache__"]);
+const EXCLUDED_DIRECTORY_NAMES = new Set([
+  ".git",
+  ".jj",
+  "node_modules",
+  ".venv",
+  "venv",
+  "__pycache__",
+]);
+
+/** Written at the root of every environment created by venv, virtualenv, or uv. */
+const VIRTUAL_ENVIRONMENT_MARKER = "pyvenv.cfg";
 
 function isPythonSourceFile(file: string): boolean {
   return file.endsWith(".py") || file.endsWith(".mo.py");
 }
 
-function isExcludedDirectory(name: string): boolean {
-  return name.startsWith(".") || EXCLUDED_DIRECTORY_NAMES.has(name);
+/**
+ * Virtual environments may have any name (`env`, `venv311`, ...), so those are
+ * recognized by their marker file; a source directory that merely has such a
+ * name is still scanned.
+ */
+function isExcludedDirectory(name: string, path: string): boolean {
+  return (
+    name.startsWith(".") ||
+    EXCLUDED_DIRECTORY_NAMES.has(name) ||
+    existsSync(join(path, VIRTUAL_ENVIRONMENT_MARKER))
+  );
 }
 
 /** Match a `--exclude` glob (`*` = any run, `?` = one character) against a whole value. */
@@ -107,7 +128,7 @@ function collectPythonFiles(directory: string, excludePatterns: readonly string[
       const relativePath = relative(directory, entryPath).split(sep).join("/");
       if (entry.isDirectory()) {
         if (
-          !isExcludedDirectory(entry.name) &&
+          !isExcludedDirectory(entry.name, entryPath) &&
           !isExcludedByPatterns(entry.name, relativePath, excludePatterns)
         ) {
           pendingDirectories.push(entryPath);

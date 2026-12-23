@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.10 - 2026-12-23
+
+- Fixed: recursive directory scans in the CLI no longer descend into Python virtual environments that are not named `.venv`. Scans now skip directories named `venv` and any other directory that contains a `pyvenv.cfg` file, such as an environment created as `env`; previously the installed packages inside them were checked, or rewritten with `--write`. A source directory that is merely named `env` is still scanned, and so is a directory passed as an argument itself. Conda environments have no such marker file and still need `--exclude`.
+- Security: pin the dev-only transitive `parse5` to 8.1.1 via package overrides, resolving GHSA-wp8c-jm64-5g84 reported by the OSV scanner.
+
 ## 0.6.9 - 2026-12-21
 
 - Feature: the CLI now also discovers the config file from the target paths. When no `.inline-sql.json` is found searching upward from the current directory, each positional argument is searched upward in argument order (a file from its parent directory, a directory from itself; `-` is skipped). A config found from the current directory still wins, and `-c` keeps the highest priority.
